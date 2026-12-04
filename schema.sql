@@ -12,10 +12,10 @@ CREATE TABLE usuarios (
 CREATE TABLE produtos (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     nome TEXT NOT NULL,
-    descricao TEXT NOT NULL,
+    descricao TEXT,
     categoria TEXT NOT NULL,
-    preco TEXT NOT NULL,
-    disponivel TEXT NOT NULL DEFAULT 1 
+    preco REAL NOT NULL,
+    disponivel INTEGER NOT NULL DEFAULT 1
 );
 
 CREATE TABLE pedidos (
@@ -34,9 +34,8 @@ CREATE TABLE itens_pedido (
     quantidade INTEGER NOT NULL,
     preco_unitario REAL NOT NULL,
     FOREIGN KEY (pedido_id) REFERENCES pedidos(id),
-    FOREIGN KEY (produto_id) REFERENCES produto(id)
+    FOREIGN KEY (produto_id) REFERENCES produtos(id)
 );
-
 
 INSERT INTO produtos (nome, descricao, categoria, preco, disponivel) VALUES
 ('X-Burger Clássico', 'Pão brioche, hambúrguer artesanal 150g, queijo prato e maionese da casa.', 'Lanches', 24.90, 1),
