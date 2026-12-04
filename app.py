@@ -9,6 +9,11 @@ app.secret_key = "chave-secreta"
 
 DATABASE = "cardapio.db"
 
+@app.template_filter("brl")
+def formatar_brl(valor):
+    """Formata valores numéricos no padrão brasileiro (R$0,00)"""
+    return f"R$ {valor:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
+
 def get_db():
     """Abre uma conexão SQLite reutilizada durante a requisição atual"""
     if "db" not in g:
@@ -49,7 +54,18 @@ def login_required(f):
 
 @app.route("/")
 def cardapio():
-    return render_template("layout.html")
+    db = get_db()
+    produtos = db.execute(
+        "SELECT * FROM produtos WHERE disponivel = 1 ORDER BY categoria, nome"
+    ).fetchall()
+
+    #Agrupa os produtos por categoria: {"Lanche": [], "Bebidas": []}
+    categorias = {}
+    for produto in produtos:
+        cat = produto["categoria"]
+        categorias.setdefault(cat, []).append(produto)
+
+    return render_template("cardapio.html", categorias=categorias)
 
 @app.route("/login")
 def login():
