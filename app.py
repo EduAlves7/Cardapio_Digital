@@ -1,7 +1,7 @@
 import os
 import sqlite3
 from functools import wraps
-from flask import Flask, g, redirect, render_template, session, url_for
+from flask import Flask, abort, g, jsonify, redirect, render_template, request, session, url_for
 from werkzeug.security import generate_password_hash
 
 app = Flask(__name__)
@@ -66,6 +66,93 @@ def cardapio():
         categorias.setdefault(cat, []).append(produto)
 
     return render_template("cardapio.html", categorias=categorias)
+
+
+@app.route("/fazer-pedido", methods=["POST"])
+def fazer_pedido():
+    dados = request.get_json(silent=True) or {}
+
+    try:
+        mesa = int(dados.get("mesa", 0))
+    except (TypeError, ValueError):
+        return jsonify({"erro": "Número da mesa inválido."}), 400
+
+    itens = dados.get("itens", [])
+    observacao = str(dados.get("observacao", "")).strip()
+
+    if mesa < 1 or not isinstance(itens, list) or len(itens) == 0:
+        return jsonify({"erro": "Informe a mesa e ao menos um item."}), 400
+
+    db = get_db()
+    total = 0.0
+    itens_validados = []
+
+    # Busca o preço real no banco para não confiar nos valores enviados pelo cliente
+    for item in itens:
+        try:
+            produto_id = int(item.get("produto_id", 0))
+            quantidade = int(item.get("quantidade", 0))
+        except (TypeError, ValueError):
+            continue
+
+        if quantidade <= 0:
+            continue
+
+        produto = db.execute(
+            "SELECT id, preco FROM produtos WHERE id = ? AND disponivel = 1",
+            (produto_id,),
+        ).fetchone()
+
+        if produto:
+            total += produto["preco"] * quantidade
+            itens_validados.append((produto["id"], quantidade, produto["preco"]))
+
+    if not itens_validados:
+        return jsonify({"erro": "Nenhum item válido encontrado no pedido."}), 400
+
+    total = round(total, 2)
+
+    cursor = db.execute(
+        "INSERT INTO pedidos (mesa, observacao, total) VALUES (?, ?, ?)",
+        (mesa, observacao, total),
+    )
+    pedido_id = cursor.lastrowid
+
+    for produto_id, quantidade, preco_unitario in itens_validados:
+        db.execute(
+            """
+            INSERT INTO itens_pedido (pedido_id, produto_id, quantidade, preco_unitario)
+            VALUES (?, ?, ?, ?)
+            """,
+            (pedido_id, produto_id, quantidade, preco_unitario),
+        )
+
+    db.commit()
+    return jsonify({"pedido_id": pedido_id, "total": total}), 201
+
+
+@app.route("/pedido/<int:pedido_id>")
+def pedido_status(pedido_id):
+    db = get_db()
+    pedido = db.execute(
+        "SELECT * FROM pedidos WHERE id = ?", (pedido_id,)
+    ).fetchone()
+
+    if pedido is None:
+        abort(404)
+
+    itens = db.execute(
+        """
+        SELECT p.nome, ip.quantidade, ip.preco_unitario
+        FROM itens_pedido ip
+        JOIN produtos p ON p.id = ip.produto_id
+        WHERE ip.pedido_id = ?
+        """,
+        (pedido_id,),
+    ).fetchall()
+
+    return render_template("pedido_status.html", pedido=pedido, itens=itens)
+
 
 @app.route("/login")
 def login():
