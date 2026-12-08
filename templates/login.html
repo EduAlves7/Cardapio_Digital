@@ -1,0 +1,51 @@
+{% extends "layout.html" %}
+
+{% block title %}Login da Equipe{% endblock %}
+
+{% block main %}
+<div class="row justify-content-center mt-4">
+    <div class="col-sm-10 col-md-6 col-lg-4">
+        <div class="card shadow-sm">
+            <div class="card-header bg-dark text-white fw-bold text-center">
+                Acesso da Equipe
+            </div>
+            <div class="card-body p-4">
+                {% if erro %}
+                <div class="alert alert-danger small py-2" role="alert">
+                    {{ erro }}
+                </div>
+                {% endif %}
+
+                <form method="POST" action="{{ url_for('login') }}">
+                    <div class="mb-3">
+                        <label for="username" class="form-label small fw-bold">Usuário</label>
+                        <input
+                            type="text"
+                            id="username"
+                            name="username"
+                            class="form-control"
+                            autocomplete="username"
+                            autofocus
+                            required>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="password" class="form-label small fw-bold">Senha</label>
+                        <input
+                            type="password"
+                            id="password"
+                            name="password"
+                            class="form-control"
+                            autocomplete="current-password"
+                            required>
+                    </div>
+
+                    <button type="submit" class="btn btn-dark w-100 fw-bold">
+                        Entrar
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

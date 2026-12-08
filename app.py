@@ -2,7 +2,7 @@ import os
 import sqlite3
 from functools import wraps
 from flask import Flask, abort, g, jsonify, redirect, render_template, request, session, url_for
-from werkzeug.security import generate_password_hash
+from werkzeug.security import check_password_hash, generate_password_hash
 
 app = Flask(__name__)
 app.secret_key = "chave-secreta"
@@ -154,9 +154,35 @@ def pedido_status(pedido_id):
     return render_template("pedido_status.html", pedido=pedido, itens=itens)
 
 
-@app.route("/login")
+@app.route("/login", methods=["GET", "POST"])
 def login():
-    return "Página de login em construção"
+    if session.get("user_id") is not None:
+        return redirect(url_for("cozinha"))
+
+    erro = None
+
+    if request.method == "POST":
+        username = request.form.get("username", "").strip()
+        password = request.form.get("password", "")
+
+        if not username or not password:
+            erro = "Preencha usuário e senha."
+        else:
+            db = get_db()
+            usuario = db.execute(
+                "SELECT * FROM usuarios WHERE username = ?", (username,)
+            ).fetchone()
+
+            if usuario is None or not check_password_hash(usuario["hash"], password):
+                erro = "Usuário ou senha inválidos."
+            else:
+                session.clear()
+                session["user_id"] = usuario["id"]
+                session["username"] = usuario["username"]
+                return redirect(url_for("cozinha"))
+
+    return render_template("login.html", erro=erro)
+
 
 @app.route("/logout")
 def logout():
