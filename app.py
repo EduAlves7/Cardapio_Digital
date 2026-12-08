@@ -1,8 +1,15 @@
 import os
 import sqlite3
+from datetime import timedelta
 from functools import wraps
-from flask import Flask, abort, g, jsonify, redirect, render_template, request, session, url_for
+from flask import Flask, abort, flash, g, jsonify, redirect, render_template, request, session, url_for
 from werkzeug.security import check_password_hash, generate_password_hash
+
+app = Flask(__name__)
+app.secret_key = os.environ.get("SECRET_KEY", "chave-secreta-local-alterar-em-producao")
+app.config["SESSION_COOKIE_HTTPONLY"] = True
+app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
+app.config["PERMANENT_SESSION_LIFETIME"] = timedelta(hours=8)
 
 app = Flask(__name__)
 app.secret_key = "chave-secreta"
@@ -49,10 +56,34 @@ def login_required(f):
     """Restringe acesso às rotas internas da equipe"""
     @wraps(f)
     def decorated_function(*args, **kwargs):
-        if session.get("user_id") is None:
+        user_id = session.get("user_id")
+        if user_id is None:
+            if request.path.startswith("/api/"):
+                return jsonify({"erro": "Autenticação necessária."}), 401
             return redirect(url_for("login"))
+
+        db = get_db()
+        usuario = db.execute(
+            "SELECT id FROM usuarios WHERE id = ?", (user_id,)
+        ).fetchone()
+
+        if usuario is None:
+            session.clear()
+            if request.path.startswith("/api/"):
+                return jsonify({"erro": "Sessão inválida."}), 401
+            return redirect(url_for("login"))
+
         return f(*args, **kwargs)
     return decorated_function
+
+
+@app.after_request
+def configurar_headers_seguranca(response):
+    """Evita que o navegador guarde em cache páginas restritas da equipe."""
+    if request.path.startswith(("/cozinha", "/admin", "/api/")):
+        response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
+        response.headers["Pragma"] = "no-cache"
+    return response
 
 
 def buscar_pedidos_ativos(db):
@@ -170,11 +201,24 @@ def fazer_pedido():
         )
 
     db.commit()
+
+    meus_pedidos = session.get("meus_pedidos", [])
+    if pedido_id not in meus_pedidos:
+        meus_pedidos.append(pedido_id)
+    session["meus_pedidos"] = meus_pedidos
+
     return jsonify({"pedido_id": pedido_id, "total": total}), 201
 
 
 @app.route("/pedido/<int:pedido_id>")
 def pedido_status(pedido_id):
+    meus_pedidos = session.get("meus_pedidos", [])
+    eh_equipe = session.get("user_id") is not None
+
+    if not eh_equipe and pedido_id not in meus_pedidos:
+        flash("Você não tem permissão para visualizar este pedido.", "warning")
+        return redirect(url_for("cardapio"))
+    
     db = get_db()
     pedido = db.execute(
         "SELECT * FROM pedidos WHERE id = ?", (pedido_id,)
@@ -221,6 +265,7 @@ def login():
                 session.clear()
                 session["user_id"] = usuario["id"]
                 session["username"] = usuario["username"]
+                session.permanent = True
                 return redirect(url_for("cozinha"))
 
     return render_template("login.html", erro=erro)

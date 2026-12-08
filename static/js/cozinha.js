@@ -109,6 +109,10 @@ document.addEventListener("DOMContentLoaded", () => {
     async function carregarPedidos() {
         try {
             const resposta = await fetch("/api/pedidos");
+            if (resposta.status === 401) {
+                window.location.href = "/login";
+                return;
+            }
             if (!resposta.ok) {
                 throw new Error("Falha ao buscar pedidos.");
             }
@@ -134,6 +138,11 @@ document.addEventListener("DOMContentLoaded", () => {
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({ status: novoStatus })
             });
+
+            if (resposta.status === 401) {
+                window.location.href = "/login";
+                return;
+            }
 
             if (!resposta.ok) {
                 const dados = await resposta.json().catch(() => ({}));
