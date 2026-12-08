@@ -9,6 +9,8 @@ app.secret_key = "chave-secreta"
 
 DATABASE = "cardapio.db"
 
+STATUS_VALIDOS = ("Pendente", "Em preparo", "Pronto", "Entregue")
+
 @app.template_filter("brl")
 def formatar_brl(valor):
     """Formata valores numéricos no padrão brasileiro (R$0,00)"""
@@ -51,6 +53,46 @@ def login_required(f):
             return redirect(url_for("login"))
         return f(*args, **kwargs)
     return decorated_function
+
+
+def buscar_pedidos_ativos(db):
+    """Retorna os pedidos ainda não entregues junto com seus itens"""
+    pedidos_rows = db.execute(
+        """
+        SELECT id, mesa, observacao, status, total, criado_em
+        FROM pedidos
+        WHERE status != 'Entregue'
+        ORDER BY id ASC
+        """
+    ).fetchall()
+
+    pedidos = []
+    for p in pedidos_rows:
+        itens_rows = db.execute(
+            """
+            SELECT p.nome, ip.quantidade
+            FROM itens_pedido ip
+            JOIN produtos p ON p.id = ip.produto_id
+            WHERE ip.pedido_id = ?
+            """,
+            (p["id"],),
+        ).fetchall()
+
+        pedidos.append({
+            "id": p["id"],
+            "mesa": p["mesa"],
+            "observacao": p["observacao"] or "",
+            "status": p["status"],
+            "total": p["total"],
+            "criado_em": p["criado_em"],
+            "itens": [
+                {"nome": item["nome"], "quantidade": item["quantidade"]}
+                for item in itens_rows
+            ],
+        })
+
+    return pedidos
+
 
 @app.route("/")
 def cardapio():
@@ -192,7 +234,44 @@ def logout():
 @app.route("/cozinha")
 @login_required
 def cozinha():
-    return "Painel da cozinha em construção"
+    db = get_db()
+    pedidos = buscar_pedidos_ativos(db)
+    return render_template("cozinha.html", pedidos=pedidos)
+
+
+@app.route("/api/pedidos")
+@login_required
+def api_pedidos():
+    db = get_db()
+    pedidos = buscar_pedidos_ativos(db)
+    return jsonify(pedidos)
+
+
+@app.route("/api/pedidos/<int:pedido_id>/status", methods=["POST"])
+@login_required
+def atualizar_status_pedido(pedido_id):
+    dados = request.get_json(silent=True) or {}
+    novo_status = str(dados.get("status", "")).strip()
+
+    if novo_status not in STATUS_VALIDOS:
+        return jsonify({"erro": "Status inválido."}), 400
+
+    db = get_db()
+    pedido = db.execute(
+        "SELECT id FROM pedidos WHERE id = ?", (pedido_id,)
+    ).fetchone()
+
+    if pedido is None:
+        return jsonify({"erro": "Pedido não encontrado."}), 404
+
+    db.execute(
+        "UPDATE pedidos SET status = ? WHERE id = ?",
+        (novo_status, pedido_id),
+    )
+    db.commit()
+
+    return jsonify({"id": pedido_id, "status": novo_status})
+
 
 @app.route("/admin/produtos")
 @login_required
