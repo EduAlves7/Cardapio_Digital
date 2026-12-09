@@ -93,6 +93,13 @@ document.addEventListener("DOMContentLoaded", () => {
 
                             <div class="mt-auto pt-2 border-top d-grid gap-2">
                                 ${botaoHtml}
+                                <button
+                                    type="button"
+                                    class="btn btn-sm btn-outline-danger btn-mudar-status"
+                                    data-pedido-id="${pedido.id}"
+                                    data-status="Cancelado">
+                                    Cancelar Pedido
+                                </button>
                             </div>
                         </div>
 
@@ -163,6 +170,12 @@ document.addEventListener("DOMContentLoaded", () => {
 
         const pedidoId = botao.dataset.pedidoId;
         const novoStatus = botao.dataset.status;
+
+        if (novoStatus === "Cancelado") {
+            const confirmou = window.confirm(`Tem certeza que deseja cancelar o Pedido #${pedidoId}?`);
+            if (!confirmou) return;
+        }
+
         atualizarStatus(pedidoId, novoStatus, botao);
     });
 

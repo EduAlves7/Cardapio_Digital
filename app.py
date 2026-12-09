@@ -16,7 +16,7 @@ app.secret_key = "chave-secreta"
 
 DATABASE = "cardapio.db"
 
-STATUS_VALIDOS = ("Pendente", "Em preparo", "Pronto", "Entregue")
+STATUS_VALIDOS = ("Pendente", "Em preparo", "Pronto", "Entregue", "Cancelado")
 
 @app.template_filter("brl")
 def formatar_brl(valor):
@@ -92,7 +92,7 @@ def buscar_pedidos_ativos(db):
         """
         SELECT id, mesa, observacao, status, total, criado_em
         FROM pedidos
-        WHERE status != 'Entregue'
+        WHERE status NOT IN ('Entregue', 'Cancelado')
         ORDER BY id ASC
         """
     ).fetchall()
@@ -324,6 +324,74 @@ def cozinha():
     db = get_db()
     pedidos = buscar_pedidos_ativos(db)
     return render_template("cozinha.html", pedidos=pedidos)
+
+
+@app.route("/cozinha/historico")
+@login_required
+def historico_pedidos():
+    filtro = request.args.get("status", "todos")
+    db = get_db()
+
+    if filtro in ("Entregue", "Cancelado"):
+        pedidos_rows = db.execute(
+            """
+            SELECT id, mesa, observacao, status, total, criado_em
+            FROM pedidos
+            WHERE status = ?
+            ORDER BY id DESC
+            """,
+            (filtro,),
+        ).fetchall()
+    else:
+        filtro = "todos"
+        pedidos_rows = db.execute(
+            """
+            SELECT id, mesa, observacao, status, total, criado_em
+            FROM pedidos
+            WHERE status IN ('Entregue', 'Cancelado')
+            ORDER BY id DESC
+            """
+        ).fetchall()
+
+    pedidos = []
+    for p in pedidos_rows:
+        itens_rows = db.execute(
+            """
+            SELECT p.nome, ip.quantidade
+            FROM itens_pedido ip
+            JOIN produtos p ON p.id = ip.produto_id
+            WHERE ip.pedido_id = ?
+            """,
+            (p["id"],),
+        ).fetchall()
+
+        pedidos.append({
+            "id": p["id"],
+            "mesa": p["mesa"],
+            "observacao": p["observacao"] or "",
+            "status": p["status"],
+            "total": p["total"],
+            "criado_em": p["criado_em"],
+            "itens": itens_rows,
+        })
+
+    resumo = db.execute(
+        """
+        SELECT
+            COALESCE(SUM(CASE WHEN status = 'Entregue' THEN 1 ELSE 0 END), 0) AS total_entregues,
+            COALESCE(SUM(CASE WHEN status = 'Cancelado' THEN 1 ELSE 0 END), 0) AS total_cancelados,
+            COALESCE(SUM(CASE WHEN status = 'Entregue' THEN total ELSE 0 END), 0) AS faturamento
+        FROM pedidos
+        WHERE status IN ('Entregue', 'Cancelado')
+        """
+    ).fetchone()
+
+    return render_template(
+        "cozinha_historico.html",
+        pedidos=pedidos,
+        filtro=filtro,
+        resumo=resumo,
+    )
 
 
 @app.route("/api/pedidos")

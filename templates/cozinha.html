@@ -17,6 +17,9 @@
         </small>
     </div>
     <div class="d-flex gap-2">
+        <a href="{{ url_for('historico_pedidos') }}" class="btn btn-sm btn-outline-secondary">
+            Histórico
+        </a>
         <a href="{{ url_for('admin_produtos') }}" class="btn btn-sm btn-outline-dark">
             Gerenciar Cardápio
         </a>
@@ -88,6 +91,13 @@
                         Marcar como Entregue
                     </button>
                     {% endif %}
+                    <button
+                        type="button"
+                        class="btn btn-sm btn-outline-danger btn-mudar-status"
+                        data-pedido-id="{{ pedido.id }}"
+                        data-status="Cancelado">
+                        Cancelar Pedido
+                    </button>
                 </div>
             </div>
 
