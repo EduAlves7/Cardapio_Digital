@@ -22,6 +22,14 @@
                     <li class="nav-item">
                         <a class="nav-link" href="{{ url_for('cardapio') }}">Cardápio</a>
                     </li>
+                    {% if session.get("meus_pedidos") %}
+                    <li class="nav-item">
+                        <a class="nav-link" href="{{ url_for('meus_pedidos') }}">
+                            Meus Pedidos
+                            <span class="badge bg-success ms-1">{{ session.get("meus_pedidos") | length }}</span>
+                        </a>
+                    </li>
+                    {% endif %}
                     {% if session.get("user_id") %}
                     <li class="nav-item">
                         <a class="nav-link" href="{{ url_for('cozinha') }}">Painel Cozinha</a>

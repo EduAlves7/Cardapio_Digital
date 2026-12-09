@@ -240,6 +240,48 @@ def pedido_status(pedido_id):
     return render_template("pedido_status.html", pedido=pedido, itens=itens)
 
 
+@app.route("/meus-pedidos")
+def meus_pedidos():
+    ids = [int(i) for i in session.get("meus_pedidos", []) if str(i).isdigit()]
+    pedidos = []
+
+    if ids:
+        db = get_db()
+        placeholders = ",".join("?" for _ in ids)
+        pedidos_rows = db.execute(
+            f"""
+            SELECT id, mesa, observacao, status, total, criado_em
+            FROM pedidos
+            WHERE id IN ({placeholders})
+            ORDER BY id DESC
+            """,
+            ids,
+        ).fetchall()
+
+        for p in pedidos_rows:
+            itens_rows = db.execute(
+                """
+                SELECT p.nome, ip.quantidade
+                FROM itens_pedido ip
+                JOIN produtos p ON p.id = ip.produto_id
+                WHERE ip.pedido_id = ?
+                """,
+                (p["id"],),
+            ).fetchall()
+
+            pedidos.append({
+                "id": p["id"],
+                "mesa": p["mesa"],
+                "observacao": p["observacao"] or "",
+                "status": p["status"],
+                "total": p["total"],
+                "criado_em": p["criado_em"],
+                "itens": itens_rows,
+            })
+
+    return render_template("meus_pedidos.html", pedidos=pedidos)
+
+
 @app.route("/login", methods=["GET", "POST"])
 def login():
     if session.get("user_id") is not None:
