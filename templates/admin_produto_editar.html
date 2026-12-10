@@ -1,0 +1,88 @@
+{% extends "layout.html" %}
+
+{% block title %}Editar Produto{% endblock %}
+
+{% block main %}
+<div class="row justify-content-center">
+    <div class="col-md-8 col-lg-6">
+        <div class="card shadow-sm">
+            <div class="card-header bg-dark text-white d-flex justify-content-between align-items-center">
+                <span class="fw-bold">Editar Produto #{{ produto.id }}</span>
+                {% if produto.disponivel %}
+                    <span class="badge bg-success">Disponível</span>
+                {% else %}
+                    <span class="badge bg-secondary">Pausado</span>
+                {% endif %}
+            </div>
+
+            <div class="card-body">
+                {% if erro %}
+                <div class="alert alert-danger small py-2" role="alert">
+                    {{ erro }}
+                </div>
+                {% endif %}
+
+                <form method="POST" action="{{ url_for('editar_produto', produto_id=produto.id) }}">
+                    <div class="mb-3">
+                        <label for="nome" class="form-label small fw-bold">Nome *</label>
+                        <input
+                            type="text"
+                            id="nome"
+                            name="nome"
+                            class="form-control"
+                            value="{{ produto.nome }}"
+                            required>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="categoria" class="form-label small fw-bold">Categoria *</label>
+                        <input
+                            type="text"
+                            id="categoria"
+                            name="categoria"
+                            class="form-control"
+                            list="lista-categorias"
+                            value="{{ produto.categoria }}"
+                            required>
+                        <datalist id="lista-categorias">
+                            {% for cat in categorias %}
+                            <option value="{{ cat }}">
+                            {% endfor %}
+                        </datalist>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="preco" class="form-label small fw-bold">Preço (R$) *</label>
+                        <input
+                            type="text"
+                            inputmode="decimal"
+                            id="preco"
+                            name="preco"
+                            class="form-control"
+                            value="{{ '%.2f'|format(produto.preco)|replace('.', ',') if produto.preco is number else produto.preco }}"
+                            required>
+                    </div>
+
+                    <div class="mb-4">
+                        <label for="descricao" class="form-label small fw-bold">Descrição</label>
+                        <textarea
+                            id="descricao"
+                            name="descricao"
+                            class="form-control"
+                            rows="3">{{ produto.descricao or "" }}</textarea>
+                    </div>
+
+                    <div class="d-flex gap-2">
+                        <a href="{{ url_for('admin_produtos') }}" class="btn btn-outline-secondary flex-grow-1">
+                            Cancelar
+                        </a>
+                        <button type="submit" class="btn btn-dark flex-grow-1 fw-bold">
+                            Salvar Alterações
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

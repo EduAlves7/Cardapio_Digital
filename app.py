@@ -516,6 +516,64 @@ def alternar_disponibilidade(produto_id):
     flash(f'Produto "{produto["nome"]}" {acao} com sucesso.', "info")
     return redirect(url_for("admin_produtos"))
 
+
+@app.route("/admin/produtos/<int:produto_id>/editar", methods=["GET", "POST"])
+@login_required
+def editar_produto(produto_id):
+    db = get_db()
+    produto = db.execute(
+        "SELECT * FROM produtos WHERE id = ?",
+        (produto_id,),
+    ).fetchone()
+
+    if produto is None:
+        abort(404)
+
+    categorias_rows = db.execute(
+        "SELECT DISTINCT categoria FROM produtos ORDER BY categoria"
+    ).fetchall()
+    categorias = [row["categoria"] for row in categorias_rows]
+
+    erro = None
+
+    if request.method == "POST":
+        dados, erro = validar_dados_produto(request.form)
+        if not erro:
+            db.execute(
+                """
+                UPDATE produtos
+                SET nome = ?, descricao = ?, categoria = ?, preco = ?
+                WHERE id = ?
+                """,
+                (
+                    dados["nome"],
+                    dados["descricao"],
+                    dados["categoria"],
+                    dados["preco"],
+                    produto_id,
+                ),
+            )
+            db.commit()
+            flash(f'Produto "{dados["nome"]}" atualizado com sucesso.', "success")
+            return redirect(url_for("admin_produtos"))
+
+        produto = {
+            "id": produto_id,
+            "nome": request.form.get("nome", ""),
+            "descricao": request.form.get("descricao", ""),
+            "categoria": request.form.get("categoria", ""),
+            "preco": request.form.get("preco", ""),
+            "disponivel": produto["disponivel"],
+        }
+
+    return render_template(
+        "admin_produto_editar.html",
+        produto=produto,
+        categorias=categorias,
+        erro=erro,
+    )
+
+
 if __name__ == "__main__":
     if not os.path.exists(DATABASE):
         init_db()
