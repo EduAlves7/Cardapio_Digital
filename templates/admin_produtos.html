@@ -1,0 +1,148 @@
+{% extends "layout.html" %}
+
+{% block title %}Gerenciar Cardápio{% endblock %}
+
+{% block main %}
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+    <div>
+        <h1 class="h3 mb-0">Gerenciar Cardápio</h1>
+        <small class="text-muted">Adicione, edite ou pause itens exibidos aos clientes</small>
+    </div>
+    <div class="d-flex gap-2">
+        <a href="{{ url_for('cozinha') }}" class="btn btn-sm btn-dark">
+            Painel da Cozinha
+        </a>
+        <a href="{{ url_for('historico_pedidos') }}" class="btn btn-sm btn-outline-secondary">
+            Histórico
+        </a>
+        <a href="{{ url_for('logout') }}" class="btn btn-sm btn-outline-danger">
+            Sair
+        </a>
+    </div>
+</div>
+
+<div class="row g-4">
+    <!-- Formulário de novo produto -->
+    <div class="col-lg-4">
+        <div class="card shadow-sm">
+            <div class="card-header bg-dark text-white fw-bold">
+                Novo Produto
+            </div>
+            <div class="card-body">
+                <form method="POST" action="{{ url_for('criar_produto') }}">
+                    <div class="mb-3">
+                        <label for="nome" class="form-label small fw-bold">Nome *</label>
+                        <input type="text" id="nome" name="nome" class="form-control" placeholder="Ex: X-Bacon" required>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="categoria" class="form-label small fw-bold">Categoria *</label>
+                        <input
+                            type="text"
+                            id="categoria"
+                            name="categoria"
+                            class="form-control"
+                            list="lista-categorias"
+                            placeholder="Ex: Lanches"
+                            required>
+                        <datalist id="lista-categorias">
+                            {% for cat in categorias %}
+                            <option value="{{ cat }}">
+                            {% endfor %}
+                        </datalist>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="preco" class="form-label small fw-bold">Preço (R$) *</label>
+                        <input
+                            type="text"
+                            inputmode="decimal"
+                            id="preco"
+                            name="preco"
+                            class="form-control"
+                            placeholder="Ex: 29,90"
+                            required>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="descricao" class="form-label small fw-bold">Descrição</label>
+                        <textarea
+                            id="descricao"
+                            name="descricao"
+                            class="form-control"
+                            rows="3"
+                            placeholder="Ingredientes ou detalhes do item"></textarea>
+                    </div>
+
+                    <button type="submit" class="btn btn-success w-100 fw-bold">
+                        + Adicionar Produto
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Lista de produtos cadastrados -->
+    <div class="col-lg-8">
+        {% if not produtos %}
+            <div class="alert alert-secondary text-center">
+                Nenhum produto cadastrado no cardápio.
+            </div>
+        {% else %}
+            <div class="table-responsive">
+                <table class="table table-hover align-middle bg-white shadow-sm rounded">
+                    <thead class="table-dark">
+                        <tr>
+                            <th>Produto</th>
+                            <th>Categoria</th>
+                            <th>Preço</th>
+                            <th>Status</th>
+                            <th class="text-end">Ações</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for produto in produtos %}
+                        <tr class="{% if not produto.disponivel %}table-light text-muted{% endif %}">
+                            <td>
+                                <div class="fw-bold">{{ produto.nome }}</div>
+                                {% if produto.descricao %}
+                                <div class="small text-muted">{{ produto.descricao }}</div>
+                                {% endif %}
+                            </td>
+                            <td>{{ produto.categoria }}</td>
+                            <td class="fw-bold text-nowrap">{{ produto.preco | brl }}</td>
+                            <td>
+                                {% if produto.disponivel %}
+                                    <span class="badge bg-success">Disponível</span>
+                                {% else %}
+                                    <span class="badge bg-secondary">Pausado</span>
+                                {% endif %}
+                            </td>
+                            <td class="text-end text-nowrap">
+                                <a href="{{ url_for('editar_produto', produto_id=produto.id) }}"
+                                   class="btn btn-sm btn-outline-dark">
+                                    Editar
+                                </a>
+                                <form method="POST"
+                                      action="{{ url_for('alternar_disponibilidade', produto_id=produto.id) }}"
+                                      class="d-inline">
+                                    {% if produto.disponivel %}
+                                    <button type="submit" class="btn btn-sm btn-outline-warning">
+                                        Pausar
+                                    </button>
+                                    {% else %}
+                                    <button type="submit" class="btn btn-sm btn-outline-success">
+                                        Ativar
+                                    </button>
+                                    {% endif %}
+                                </form>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

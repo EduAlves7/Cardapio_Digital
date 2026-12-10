@@ -11,9 +11,6 @@ app.config["SESSION_COOKIE_HTTPONLY"] = True
 app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
 app.config["PERMANENT_SESSION_LIFETIME"] = timedelta(hours=8)
 
-app = Flask(__name__)
-app.secret_key = "chave-secreta"
-
 DATABASE = "cardapio.db"
 
 STATUS_VALIDOS = ("Pendente", "Em preparo", "Pronto", "Entregue", "Cancelado")
@@ -123,6 +120,32 @@ def buscar_pedidos_ativos(db):
         })
 
     return pedidos
+
+
+def validar_dados_produto(form):
+    """Valida e normaliza os campos do formulário de produto."""
+    nome = form.get("nome", "").strip()
+    descricao = form.get("descricao", "").strip()
+    categoria = form.get("categoria", "").strip()
+    preco_texto = form.get("preco", "").strip().replace(",", ".")
+
+    if not nome or not categoria or not preco_texto:
+        return None, "Preencha nome, categoria e preço."
+
+    try:
+        preco = round(float(preco_texto), 2)
+    except ValueError:
+        return None, "Informe um preço válido (ex: 24,90)."
+
+    if preco <= 0:
+        return None, "O preço deve ser maior que zero."
+
+    return {
+        "nome": nome,
+        "descricao": descricao,
+        "categoria": categoria,
+        "preco": preco,
+    }, None
 
 
 @app.route("/")
@@ -431,10 +454,69 @@ def atualizar_status_pedido(pedido_id):
 @app.route("/admin/produtos")
 @login_required
 def admin_produtos():
-    return "Painel administrativo em construção"
+    db = get_db()
+    produtos = db.execute(
+        "SELECT * FROM produtos ORDER BY categoria, nome"
+    ).fetchall()
+
+    categorias_rows = db.execute(
+        "SELECT DISTINCT categoria FROM produtos ORDER BY categoria"
+    ).fetchall()
+    categorias = [row["categoria"] for row in categorias_rows]
+
+    return render_template(
+        "admin_produtos.html",
+        produtos=produtos,
+        categorias=categorias,
+    )
+
+
+@app.route("/admin/produtos/novo", methods=["POST"])
+@login_required
+def criar_produto():
+    dados, erro = validar_dados_produto(request.form)
+    if erro:
+        flash(erro, "danger")
+        return redirect(url_for("admin_produtos"))
+
+    db = get_db()
+    db.execute(
+        """
+        INSERT INTO produtos (nome, descricao, categoria, preco, disponivel)
+        VALUES (?, ?, ?, ?, 1)
+        """,
+        (dados["nome"], dados["descricao"], dados["categoria"], dados["preco"]),
+    )
+    db.commit()
+
+    flash(f'Produto "{dados["nome"]}" adicionado ao cardápio.', "success")
+    return redirect(url_for("admin_produtos"))
+
+
+@app.route("/admin/produtos/<int:produto_id>/disponibilidade", methods=["POST"])
+@login_required
+def alternar_disponibilidade(produto_id):
+    db = get_db()
+    produto = db.execute(
+        "SELECT id, nome, disponivel FROM produtos WHERE id = ?",
+        (produto_id,),
+    ).fetchone()
+
+    if produto is None:
+        abort(404)
+
+    novo_estado = 0 if produto["disponivel"] else 1
+    db.execute(
+        "UPDATE produtos SET disponivel = ? WHERE id = ?",
+        (novo_estado, produto_id),
+    )
+    db.commit()
+
+    acao = "ativado" if novo_estado else "pausado"
+    flash(f'Produto "{produto["nome"]}" {acao} com sucesso.', "info")
+    return redirect(url_for("admin_produtos"))
 
 if __name__ == "__main__":
     if not os.path.exists(DATABASE):
         init_db()
     app.run(debug=True)
-
