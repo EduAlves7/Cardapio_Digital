@@ -64,12 +64,13 @@
                     </div>
 
                     <div class="mb-4">
-                        <label for="descricao" class="form-label small fw-bold">Descrição</label>
+                        <label for="descricao" class="form-label small fw-bold">Descrição *</label>
                         <textarea
                             id="descricao"
                             name="descricao"
                             class="form-control"
-                            rows="3">{{ produto.descricao or "" }}</textarea>
+                            rows="3"
+                            required>{{ produto.descricao or "" }}</textarea>
                     </div>
 
                     <div class="d-flex gap-2">
@@ -81,6 +82,25 @@
                         </button>
                     </div>
                 </form>
+
+                <hr class="my-4">
+
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+                    <div>
+                        <div class="fw-bold text-danger small">Excluir produto</div>
+                        <div class="text-muted small">
+                            Remove o item permanentemente (permitido apenas se NÃO houver pedidos vinculados).
+                        </div>
+                    </div>
+                    <form
+                        method="POST"
+                        action="{{ url_for('excluir_produto', produto_id=produto.id) }}"
+                        onsubmit="return confirm('Tem certeza que deseja excluir este produto permanentemente?');">
+                        <button type="submit" class="btn btn-sm btn-outline-danger fw-bold">
+                            Excluir Produto
+                        </button>
+                    </form>
+                </div>
             </div>
         </div>
     </div>

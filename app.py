@@ -129,8 +129,8 @@ def validar_dados_produto(form):
     categoria = form.get("categoria", "").strip()
     preco_texto = form.get("preco", "").strip().replace(",", ".")
 
-    if not nome or not categoria or not preco_texto:
-        return None, "Preencha nome, categoria e preço."
+    if not nome or not descricao or not categoria or not preco_texto:
+        return None, "Preencha nome, categoria, preço e descrição."
 
     try:
         preco = round(float(preco_texto), 2)
@@ -572,6 +572,37 @@ def editar_produto(produto_id):
         categorias=categorias,
         erro=erro,
     )
+
+
+@app.route("/admin/produtos/<int:produto_id>/excluir", methods=["POST"])
+@login_required
+def excluir_produto(produto_id):
+    db = get_db()
+    produto = db.execute(
+        "SELECT id, nome FROM produtos WHERE id = ?",
+        (produto_id,),
+    ).fetchone()
+
+    if produto is None:
+        abort(404)
+
+    em_pedidos = db.execute(
+        "SELECT COUNT(*) AS total FROM itens_pedido WHERE produto_id = ?",
+        (produto_id,),
+    ).fetchone()["total"]
+
+    if em_pedidos > 0:
+        flash(
+            f'Não é possível excluir "{produto["nome"]}" porque ele já está vinculado a pedidos registrados. Use a opção Pausar para ocultá-lo do cardápio.',
+            "warning",
+        )
+        return redirect(url_for("editar_produto", produto_id=produto_id))
+
+    db.execute("DELETE FROM produtos WHERE id = ?", (produto_id,))
+    db.commit()
+
+    flash(f'Produto "{produto["nome"]}" excluído com sucesso.', "success")
+    return redirect(url_for("admin_produtos"))
 
 
 if __name__ == "__main__":
