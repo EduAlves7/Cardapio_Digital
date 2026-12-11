@@ -104,7 +104,7 @@
                         {% endif %}
                     </td>
                     <td class="fw-bold">{{ pedido.total | brl }}</td>
-                    <td class="text-muted small">{{ pedido.criado_em }}</td>
+                    <td class="text-muted small text-nowrap">{{ pedido.criado_em | data_br }}</td>
                 </tr>
                 {% endfor %}
             </tbody>

@@ -4,6 +4,7 @@ from datetime import timedelta
 from functools import wraps
 from flask import Flask, abort, flash, g, jsonify, redirect, render_template, request, session, url_for
 from werkzeug.security import check_password_hash, generate_password_hash
+from datetime import datetime, timedelta, timezone
 
 app = Flask(__name__)
 app.secret_key = os.environ.get("SECRET_KEY", "chave-secreta-local-alterar-em-producao")
@@ -15,10 +16,25 @@ DATABASE = "cardapio.db"
 
 STATUS_VALIDOS = ("Pendente", "Em preparo", "Pronto", "Entregue", "Cancelado")
 
+FUSO_BR = timezone(timedelta(hours=-3))
+
 @app.template_filter("brl")
 def formatar_brl(valor):
     """Formata valores numéricos no padrão brasileiro (R$0,00)"""
     return f"R$ {valor:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
+
+
+@app.template_filter("data_br")
+def formatar_data_br(valor):
+    """Converte timestamp UTC do SQLite para data/hora no padrão brasileiro."""
+    if not valor:
+        return ""
+    try:
+        dt_utc = datetime.strptime(str(valor), "%Y-%m-%d %H:%M:%S").replace(tzinfo=timezone.utc)
+        dt_local = dt_utc.astimezone(FUSO_BR)
+        return dt_local.strftime("%d/%m/%Y às %H:%M")
+    except ValueError:
+        return str(valor)
 
 def get_db():
     """Abre uma conexão SQLite reutilizada durante a requisição atual"""
@@ -112,7 +128,7 @@ def buscar_pedidos_ativos(db):
             "observacao": p["observacao"] or "",
             "status": p["status"],
             "total": p["total"],
-            "criado_em": p["criado_em"],
+            "criado_em": formatar_data_br(p["criado_em"]),
             "itens": [
                 {"nome": item["nome"], "quantidade": item["quantidade"]}
                 for item in itens_rows
