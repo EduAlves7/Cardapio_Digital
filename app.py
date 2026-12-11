@@ -279,6 +279,29 @@ def pedido_status(pedido_id):
     return render_template("pedido_status.html", pedido=pedido, itens=itens)
 
 
+@app.route("/api/pedido/<int:pedido_id>/status")
+def api_status_pedido_cliente(pedido_id):
+    meus_pedidos = session.get("meus_pedidos", [])
+    eh_equipe = session.get("user_id") is not None
+
+    if not eh_equipe and pedido_id not in meus_pedidos:
+        return jsonify({"erro": "Acesso não autorizado."}), 403
+
+    db = get_db()
+    pedido = db.execute(
+        "SELECT id, status FROM pedidos WHERE id = ?",
+        (pedido_id,),
+    ).fetchone()
+
+    if pedido is None:
+        return jsonify({"erro": "Pedido não encontrado."}), 404
+
+    return jsonify({
+        "id": pedido["id"],
+        "status": pedido["status"],
+    })
+
+
 @app.route("/meus-pedidos")
 def meus_pedidos():
     ids = [int(i) for i in session.get("meus_pedidos", []) if str(i).isdigit()]
