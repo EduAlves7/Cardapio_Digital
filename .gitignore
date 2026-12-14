@@ -1,6 +1,22 @@
+# Python
 __pycache__/
-*.pyc
-venv/
+*.py[cod]
+*$py.class
+
+# Ambientes virtuais
 .venv/
+venv/
+env/
+
+# Banco de dados local (recriado automaticamente via schema.sql)
 cardapio.db
+
+# Variáveis de ambiente e sistema
+.env
+.DS_Store
+Thumbs.db
+
+# IDEs
+.vscode/
+.idea/
 SPEC.md
