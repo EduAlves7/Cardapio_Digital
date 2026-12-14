@@ -196,31 +196,59 @@ def fazer_pedido():
         return jsonify({"erro": "Informe a mesa e ao menos um item."}), 400
 
     db = get_db()
-    total = 0.0
     itens_validados = []
+    produtos_indisponiveis = []
+    ids_indisponiveis = []
+    total = 0.0
 
-    # Busca o preço real no banco para não confiar nos valores enviados pelo cliente
+    # Busca o preço real e o status no banco para não confiar nos valores enviados pelo cliente
     for item in itens:
+        if not isinstance(item, dict):
+            return jsonify({"erro": "Formato de item inválido."}), 400
+
         try:
-            produto_id = int(item.get("produto_id", 0))
-            quantidade = int(item.get("quantidade", 0))
+            produto_id = int(item.get("produto_id"))
+            quantidade = int(item.get("quantidade"))
         except (TypeError, ValueError):
-            continue
+            return jsonify({"erro": "Dados de produto ou quantidade inválidos."}), 400
 
         if quantidade <= 0:
             continue
 
+        # Busca sem filtrar disponivel = 1 para conseguir identificar itens pausados
         produto = db.execute(
-            "SELECT id, preco FROM produtos WHERE id = ? AND disponivel = 1",
+            "SELECT id, nome, preco, disponivel FROM produtos WHERE id = ?",
             (produto_id,),
         ).fetchone()
 
-        if produto:
-            total += produto["preco"] * quantidade
-            itens_validados.append((produto["id"], quantidade, produto["preco"]))
+        if not produto:
+            produtos_indisponiveis.append(f"Produto #{produto_id}")
+            ids_indisponiveis.append(produto_id)
+            continue
+
+        if not produto["disponivel"]:
+            produtos_indisponiveis.append(produto["nome"])
+            ids_indisponiveis.append(produto["id"])
+            continue
+
+        total += produto["preco"] * quantidade
+        itens_validados.append((produto["id"], quantidade, produto["preco"]))
+
+    # Bloqueia o pedido inteiro se qualquer item estiver pausado ou excluído
+    if produtos_indisponiveis:
+        if len(produtos_indisponiveis) == 1:
+            mensagem = f'O produto "{produtos_indisponiveis[0]}" não está mais disponível no estoque.'
+        else:
+            lista = ", ".join(produtos_indisponiveis)
+            mensagem = f"Os seguintes produtos não estão mais disponíveis no estoque: {lista}."
+
+        return jsonify({
+            "erro": mensagem,
+            "ids_indisponiveis": ids_indisponiveis,
+        }), 409
 
     if not itens_validados:
-        return jsonify({"erro": "Nenhum item válido encontrado no pedido."}), 400
+        return jsonify({"erro": "Adicione pelo menos um produto válido ao carrinho."}), 400
 
     total = round(total, 2)
 

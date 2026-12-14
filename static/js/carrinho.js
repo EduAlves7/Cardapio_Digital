@@ -1,5 +1,5 @@
 document.addEventListener("DOMContentLoaded", () => {
-    const carrinho = [];
+    let carrinho = [];
 
     const containerItens = document.getElementById("carrinho-itens");
     const totalEl = document.getElementById("carrinho-total");
@@ -34,7 +34,7 @@ document.addEventListener("DOMContentLoaded", () => {
         }
         renderizarCarrinho();
     }
-    
+
     function alterarQuantidade(id, delta) {
         const index = carrinho.findIndex(item => item.produto_id === id);
         if (index === -1) return;
@@ -45,8 +45,8 @@ document.addEventListener("DOMContentLoaded", () => {
         }
         renderizarCarrinho();
     }
-    
-function renderizarCarrinho() {
+
+    function renderizarCarrinho() {
         limparErro();
 
         if (carrinho.length === 0) {
@@ -138,9 +138,42 @@ function renderizarCarrinho() {
             const dados = await resposta.json();
 
             if (!resposta.ok) {
+                btnEnviar.textContent = "Enviar Pedido";
+
+                if (Array.isArray(dados.ids_indisponiveis) && dados.ids_indisponiveis.length > 0) {
+                    const idsIndisponiveis = dados.ids_indisponiveis.map(Number);
+
+                    // Remove os itens pausados/excluídos do carrinho
+                    carrinho = carrinho.filter(item => !idsIndisponiveis.includes(item.produto_id));
+
+                    // Desabilita o botão "+ Adicionar" do item pausado na tela atual
+                    idsIndisponiveis.forEach(id => {
+                        const btnCard = document.querySelector(`.btn-adicionar[data-id="${id}"]`);
+                        if (btnCard) {
+                            btnCard.disabled = true;
+                            btnCard.textContent = "Indisponível";
+                            btnCard.classList.remove("btn-outline-dark");
+                            btnCard.classList.add("btn-outline-secondary");
+                        }
+                    });
+
+                    // Atualiza a lista, o total e o estado do botão (desabilita se o carrinho zerar)
+                    renderizarCarrinho();
+
+                    const textoRemocao = idsIndisponiveis.length === 1
+                        ? "Ele foi removido do carrinho."
+                        : "Eles foram removidos do carrinho.";
+
+                    const sufixo = carrinho.length > 0
+                        ? ` ${textoRemocao} Confira o pedido e envie novamente.`
+                        : ` ${textoRemocao}`;
+
+                    mostrarErro(`${dados.erro}${sufixo}`);
+                    return;
+                }
+
                 mostrarErro(dados.erro || "Não foi possível enviar o pedido.");
                 btnEnviar.disabled = false;
-                btnEnviar.textContent = "Enviar Pedido";
                 return;
             }
 

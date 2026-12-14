@@ -24,7 +24,9 @@
                             id="username"
                             name="username"
                             class="form-control"
-                            autocomplete="username"
+                            autocomplete="off"
+                            readonly 
+                            onfocus="this.removeAttribute('readonly');"
                             autofocus
                             required>
                     </div>
