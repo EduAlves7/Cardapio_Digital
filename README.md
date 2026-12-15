@@ -6,7 +6,7 @@
 ![Bootstrap](https://img.shields.io/badge/Bootstrap-5-7952B3?style=for-the-badge&logo=bootstrap&logoColor=white)
 ![JavaScript](https://img.shields.io/badge/Vanilla_JS-ES6+-F7DF1E?style=for-the-badge&logo=javascript&logoColor=black)
 
-#### Video Demo: 
+#### Video Demo: <https://www.youtube.com/watch?v=hgAXJ95meFM>
 
 ---
 
@@ -14,7 +14,7 @@
 
 In busy small restaurants, cafés, and snack bars, paper order slips get lost, handwriting causes kitchen mistakes, and customers are left wondering whether their food has even started being prepared.
 
-**Cardápio Digital** solves this friction with a **local-first, zero-dependency web platform** that bridges the dining room and the kitchen in real time:
+**Cardápio Digital** solves this friction with a **local-first, lightweight web platform** that bridges the dining room and the kitchen in real time:
 
 1. **Customers** scan/open the menu on their device, customize an interactive cart with table numbers and preparation notes, and watch their order status change live without refreshing the browser.
 2. **Kitchen Staff** receive incoming tickets automatically in arrival order (FIFO), advance preparation stages with one click, and track daily revenue.
@@ -55,7 +55,7 @@ Cardapio_Digital/
 ├── requirements.txt              # Project dependencies (Flask & Werkzeug)
 ├── static/
 │   └── js/
-│       ├── carrinho.js           # Client-side cart state, validation & async order submission
+│       ├── carrinho.js           # Client-side cart state, 409 conflict sync & async order submission
 │       ├── cozinha.js            # 5s kitchen polling, event delegation & 401 session guard
 │       └── pedido_status.js      # 10s customer status polling with automatic termination
 └── templates/
@@ -81,8 +81,8 @@ Cardapio_Digital/
 
 ## Engineering & Design Decisions
 
-### 1. Zero-Trust Cart & Price Snapshotting
-Never trust client-side financial data. When a customer submits an order, `carrinho.js` sends only `produto_id` and `quantidade`. The Flask back-end (`POST /fazer-pedido`) independently verifies product availability and recalculates totals directly from SQLite. Furthermore, `itens_pedido` records `preco_unitario` at the moment of checkout—ensuring future price adjustments never alter past receipts or revenue reports.
+### 1. Zero-Trust Cart, Checkout Validation & Price Snapshotting
+Never trust client-side financial data for billing. When a customer submits an order, `carrinho.js` sends `produto_id`, `quantidade`, and a snapshot of the item details displayed on screen (`nome_esperado`, `preco_esperado`, `descricao_esperada`). The Flask back-end (`POST /fazer-pedido`) validates every item against live SQLite records and calculates totals exclusively on the server. If any item was paused, deleted, or edited (name, description, or price) while sitting in the cart, the server blocks the order with HTTP `409 Conflict` and returns the affected items—allowing `carrinho.js` to remove unavailable products, update modified cards and cart totals automatically, and ask the customer to review before resubmitting. Finally, `itens_pedido` snapshots `preco_unitario` at checkout so future price changes do not alter past receipts or revenue reports.
 
 ### 2. Soft-Pause vs. Conditional Hard-Delete
 Deleting a product that has already been sold would break foreign-key integrity and erase items from historical orders. To solve this cleanly:
@@ -128,4 +128,5 @@ Custom Jinja filters (`brl` and `data_br`) handle currency formatting (`R$ 1.250
    > On the first run, `app.py` automatically creates `cardapio.db` from `schema.sql`, populates sample dishes, and creates the default staff account (`admin` / `admin123`).
 
 4. **Open in your browser:**
-   * **Customer Menu:** `http://127.0.0.1:5000`
+   - **Customer Menu:** `http://127.0.0.1:5000`
+   - **Staff Login:** `http://127.0.0.1:5000/login` *(use a private/incognito window to simulate a customer simultaneously on the same computer)*
