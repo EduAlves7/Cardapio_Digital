@@ -25,12 +25,12 @@ document.addEventListener("DOMContentLoaded", () => {
         erroEl.classList.add("d-none");
     }
 
-    function adicionarItem(id, nome, preco) {
+    function adicionarItem(id, nome, preco, descricao) {
         const existente = carrinho.find(item => item.produto_id === id);
         if (existente) {
             existente.quantidade += 1;
         } else {
-            carrinho.push({ produto_id: id, nome, preco, quantidade: 1 });
+            carrinho.push({ produto_id: id, nome, preco, descricao, quantidade: 1 });
         }
         renderizarCarrinho();
     }
@@ -92,13 +92,14 @@ document.addEventListener("DOMContentLoaded", () => {
         });
     }
 
-    // Botoes de "+ Adicionar" dos cards do cardapio
+    // Botões de "+ Adicionar" dos cards do cardápio
     document.querySelectorAll(".btn-adicionar").forEach(botao => {
         botao.addEventListener("click", () => {
             const id = Number(botao.dataset.id);
             const nome = botao.dataset.nome;
             const preco = Number(botao.dataset.preco);
-            adicionarItem(id, nome, preco);
+            const descricao = botao.dataset.descricao || "";
+            adicionarItem(id, nome, preco, descricao);
         });
     });
 
@@ -130,7 +131,10 @@ document.addEventListener("DOMContentLoaded", () => {
                     observacao: inputObservacao.value.trim(),
                     itens: carrinho.map(item => ({
                         produto_id: item.produto_id,
-                        quantidade: item.quantidade
+                        quantidade: item.quantidade,
+                        nome_esperado: item.nome,
+                        preco_esperado: item.preco,
+                        descricao_esperada: item.descricao
                     }))
                 })
             });
@@ -140,35 +144,98 @@ document.addEventListener("DOMContentLoaded", () => {
             if (!resposta.ok) {
                 btnEnviar.textContent = "Enviar Pedido";
 
-                if (Array.isArray(dados.ids_indisponiveis) && dados.ids_indisponiveis.length > 0) {
-                    const idsIndisponiveis = dados.ids_indisponiveis.map(Number);
+                const temIndisponiveis = Array.isArray(dados.ids_indisponiveis) && dados.ids_indisponiveis.length > 0;
+                const temAtualizados = Array.isArray(dados.produtos_atualizados) && dados.produtos_atualizados.length > 0;
 
-                    // Remove os itens pausados/excluídos do carrinho
-                    carrinho = carrinho.filter(item => !idsIndisponiveis.includes(item.produto_id));
+                if (temIndisponiveis || temAtualizados) {
+                    const mensagens = [];
 
-                    // Desabilita o botão "+ Adicionar" do item pausado na tela atual
-                    idsIndisponiveis.forEach(id => {
-                        const btnCard = document.querySelector(`.btn-adicionar[data-id="${id}"]`);
-                        if (btnCard) {
-                            btnCard.disabled = true;
-                            btnCard.textContent = "Indisponível";
-                            btnCard.classList.remove("btn-outline-dark");
-                            btnCard.classList.add("btn-outline-secondary");
+                    // 1. Trata produtos pausados ou excluídos
+                    if (temIndisponiveis) {
+                        const idsIndisponiveis = dados.ids_indisponiveis.map(Number);
+
+                        const nomesIndisponiveis = carrinho
+                            .filter(item => idsIndisponiveis.includes(item.produto_id))
+                            .map(item => item.nome);
+
+                        carrinho = carrinho.filter(item => !idsIndisponiveis.includes(item.produto_id));
+
+                        idsIndisponiveis.forEach(id => {
+                            const btnCard = document.querySelector(`.btn-adicionar[data-id="${id}"]`);
+                            if (btnCard) {
+                                btnCard.disabled = true;
+                                btnCard.textContent = "Indisponível";
+                                btnCard.classList.remove("btn-outline-dark");
+                                btnCard.classList.add("btn-outline-secondary");
+                            }
+                        });
+
+                        if (nomesIndisponiveis.length === 1) {
+                            mensagens.push(
+                                `O produto "${nomesIndisponiveis[0]}" não está mais disponível e foi removido do carrinho.`
+                            );
+                        } else if (nomesIndisponiveis.length > 1) {
+                            mensagens.push(
+                                `Os produtos ${nomesIndisponiveis.join(", ")} não estão mais disponíveis e foram removidos do carrinho.`
+                            );
                         }
-                    });
+                    }
 
-                    // Atualiza a lista, o total e o estado do botão (desabilita se o carrinho zerar)
+                    // 2. Trata produtos que tiveram nome, descrição ou preço alterados
+                    if (temAtualizados) {
+                        const detalhesAtualizados = [];
+
+                        dados.produtos_atualizados.forEach(novo => {
+                            const id = Number(novo.produto_id);
+                            const itemCarrinho = carrinho.find(item => item.produto_id === id);
+
+                            if (itemCarrinho) {
+                                itemCarrinho.nome = novo.nome;
+                                itemCarrinho.preco = Number(novo.preco);
+                                itemCarrinho.descricao = novo.descricao || "";
+                            }
+
+                            // Atualiza também o card no cardápio da página atual
+                            const btnCard = document.querySelector(`.btn-adicionar[data-id="${id}"]`);
+                            if (btnCard) {
+                                btnCard.dataset.nome = novo.nome;
+                                btnCard.dataset.preco = novo.preco;
+                                btnCard.dataset.descricao = novo.descricao || "";
+
+                                const card = btnCard.closest(".produto-card");
+                                if (card) {
+                                    const tituloEl = card.querySelector(".card-title");
+                                    const descEl = card.querySelector(".card-text");
+                                    const precoEl = card.querySelector(".text-success");
+                                    if (tituloEl) tituloEl.textContent = novo.nome;
+                                    if (descEl) descEl.textContent = novo.descricao || "";
+                                    if (precoEl) precoEl.textContent = formatarBRL(Number(novo.preco));
+                                }
+                            }
+
+                            detalhesAtualizados.push(`"${novo.nome}"`);
+                        });
+
+                        if (detalhesAtualizados.length === 1) {
+                            mensagens.push(
+                                `O produto ${detalhesAtualizados[0]} teve suas informações atualizadas.`
+                            );
+                        } else if (detalhesAtualizados.length > 1) {
+                            mensagens.push(
+                                `Os produtos ${detalhesAtualizados.join(", ")} tiveram informações atualizadas.`
+                            );
+                        }
+                    }
+
+                    // Redesenha carrinho com novos preços/nomes e atualiza o botão
                     renderizarCarrinho();
 
-                    const textoRemocao = idsIndisponiveis.length === 1
-                        ? "Ele foi removido do carrinho."
-                        : "Eles foram removidos do carrinho.";
-
+                    const textoBase = mensagens.join(" ") || dados.erro;
                     const sufixo = carrinho.length > 0
-                        ? ` ${textoRemocao} Confira o pedido e envie novamente.`
-                        : ` ${textoRemocao}`;
+                        ? " O carrinho foi atualizado - confira as alterações e envie o pedido novamente."
+                        : "";
 
-                    mostrarErro(`${dados.erro}${sufixo}`);
+                    mostrarErro(`${textoBase}${sufixo}`);
                     return;
                 }
 

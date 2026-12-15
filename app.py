@@ -199,9 +199,9 @@ def fazer_pedido():
     itens_validados = []
     produtos_indisponiveis = []
     ids_indisponiveis = []
+    produtos_atualizados = []
     total = 0.0
 
-    # Busca o preço real e o status no banco para não confiar nos valores enviados pelo cliente
     for item in itens:
         if not isinstance(item, dict):
             return jsonify({"erro": "Formato de item inválido."}), 400
@@ -215,9 +215,8 @@ def fazer_pedido():
         if quantidade <= 0:
             continue
 
-        # Busca sem filtrar disponivel = 1 para conseguir identificar itens pausados
         produto = db.execute(
-            "SELECT id, nome, preco, disponivel FROM produtos WHERE id = ?",
+            "SELECT id, nome, descricao, preco, disponivel FROM produtos WHERE id = ?",
             (produto_id,),
         ).fetchone()
 
@@ -231,20 +230,72 @@ def fazer_pedido():
             ids_indisponiveis.append(produto["id"])
             continue
 
+        # Compara os dados atuais do banco com o que o cliente viu na tela
+        alteracoes = []
+
+        nome_esperado = item.get("nome_esperado")
+        if nome_esperado is not None:
+            if str(nome_esperado).strip() != (produto["nome"] or "").strip():
+                alteracoes.append("nome")
+
+        descricao_esperada = item.get("descricao_esperada")
+        if descricao_esperada is not None:
+            desc_cliente = str(descricao_esperada).replace("\r\n", "\n").strip()
+            desc_banco = (produto["descricao"] or "").replace("\r\n", "\n").strip()
+            if desc_cliente != desc_banco:
+                alteracoes.append("descrição")
+
+        preco_esperado = item.get("preco_esperado")
+        if preco_esperado is not None:
+            try:
+                if round(float(preco_esperado), 2) != round(float(produto["preco"]), 2):
+                    alteracoes.append("preço")
+            except (TypeError, ValueError):
+                return jsonify({"erro": "Preço de referência inválido."}), 400
+
+        if alteracoes:
+            produtos_atualizados.append({
+                "produto_id": produto["id"],
+                "nome": produto["nome"],
+                "descricao": produto["descricao"] or "",
+                "preco": produto["preco"],
+                "alteracoes": alteracoes,
+            })
+            continue
+
         total += produto["preco"] * quantidade
         itens_validados.append((produto["id"], quantidade, produto["preco"]))
 
-    # Bloqueia o pedido inteiro se qualquer item estiver pausado ou excluído
-    if produtos_indisponiveis:
-        if len(produtos_indisponiveis) == 1:
-            mensagem = f'O produto "{produtos_indisponiveis[0]}" não está mais disponível no estoque.'
-        else:
-            lista = ", ".join(produtos_indisponiveis)
-            mensagem = f"Os seguintes produtos não estão mais disponíveis no estoque: {lista}."
+    # Bloqueia se houver itens indisponíveis ou com informações alteradas
+    if produtos_indisponiveis or produtos_atualizados:
+        mensagens = []
+
+        if produtos_indisponiveis:
+            if len(produtos_indisponiveis) == 1:
+                mensagens.append(
+                    f'O produto "{produtos_indisponiveis[0]}" não está mais disponível no estoque.'
+                )
+            else:
+                lista = ", ".join(produtos_indisponiveis)
+                mensagens.append(
+                    f"Os seguintes produtos não estão mais disponíveis no estoque: {lista}."
+                )
+
+        if produtos_atualizados:
+            detalhes = [f'"{p["nome"]}"' for p in produtos_atualizados]
+            if len(detalhes) == 1:
+                mensagens.append(
+                    f"O produto {detalhes[0]} teve suas informações atualizadas."
+                )
+            else:
+                mensagens.append(
+                    f"Os seguintes produtos tiveram informações atualizadas: {', '.join(detalhes)}."
+                )
 
         return jsonify({
-            "erro": mensagem,
+            "erro": " ".join(mensagens),
             "ids_indisponiveis": ids_indisponiveis,
+            "produtos_atualizados": produtos_atualizados,
         }), 409
 
     if not itens_validados:
